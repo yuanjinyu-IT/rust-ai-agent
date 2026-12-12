@@ -7,3 +7,4 @@ pub mod agent;
 pub mod knowledge_base;
 pub mod callback;
 pub mod session;
+pub mod tool;

@@ -1,0 +1,93 @@
+//! 定义自己的 Tool trait
+//! 进行统一
+
+use std::collections::HashMap;
+
+use async_openai::types::chat::{ChatCompletionTool, ChatCompletionTools, FunctionObjectArgs};
+
+use crate::agent::ExecutionContext;
+
+pub mod calculator;
+pub mod file;
+pub mod final_answer;
+pub mod mcp;
+pub mod web_search;
+
+/// 定义工具 trait
+/// 异步 trait 可以加载异步方法
+///
+/// 为了可以将 `trait object` 放置在 `Arc` 当中多线程使用
+/// 因此需要其实现 `Send + Sync` trait
+#[async_trait::async_trait]
+pub trait Tool: Send + Sync {
+    // =================================
+    // 常规工具定义
+    // =================================
+
+    /// 工具名称
+    fn name(&self) -> &str;
+
+    /// 工具描述
+    fn description(&self) -> &str;
+
+    /// 工具参数
+    ///
+    /// 使用 Value 可以包含任意数据类型
+    fn parameters(&self) -> serde_json::Value;
+
+    /// 工具的定义
+    /// 返回：ChatCompletionTools 这样才能传入工具定义，让大模型调用
+    /// async_openai 库的使用形式
+    fn definition(&self) -> anyhow::Result<ChatCompletionTools> {
+        // 函数对象
+        let function = FunctionObjectArgs::default()
+            .name(self.name())
+            .description(self.description())
+            .parameters(self.parameters())
+            .build()
+            .map_err(|e| {
+                anyhow::anyhow!("Failed to build tool definition for {} : {e}", self.name())
+            })?;
+
+        // ChatCompletionTools 属于是符合 API 规范的外层定义，是一个枚举类型，有 Function 和 Custom 两个变体
+        // Function 变体，里面的工具类型是 ChatCompletionTool
+        Ok(ChatCompletionTools::Function(ChatCompletionTool {
+            function,
+        }))
+    }
+
+    /// 执行工具
+    ///
+    /// 需要参数 和 执行上下文
+    /// 参数是由大模型发过来的，因此是 &str 字符串
+    async fn execute(&self, args_json: &str, context: &ExecutionContext) -> anyhow::Result<String>;
+
+    // =========================================
+    // 实现 HITL(异步人工审批) 逻辑，需要的三个方法
+    // =========================================
+
+    /// 当前工具是否需要人工审批
+    fn requires_confirmation(&self) -> bool;
+
+    /// 请求审批的消息模板
+    fn confirmation_message_template(&self) -> &str {
+        "The agent wants to execute '{name}' with arguments: {arguments}. Do you approve?"
+    }
+
+    /// 得到具体的请求审批消息
+    ///
+    /// 这里的 arguments 是 Value 类型，是因为拿到大模型请求调用的参数之后，第一件事情就是将其从 String -> Value
+    /// 这样的话，就可以承载全部的数据类型
+    fn get_confirmation_message(&self, arguments: &serde_json::Value) -> String {
+        self.confirmation_message_template()
+            .replace("{name}", self.name())
+            .replace("{arguments}", &arguments.to_string())
+    }
+}
+
+pub type ToolBox = HashMap<String, Box<dyn Tool>>;
+
+/// 暂不实现
+pub async fn build_toolbox() -> anyhow::Result<ToolBox> {
+    todo!()
+}
