@@ -69,3 +69,12 @@ zip = "8.6.0"
 
 # 生成自己的错误类型
 thiserror = "2.0.20"
+
+# 读取 Excel 文件
+calamine = "0.36.1"
+
+# 读取 PDF 文件
+pdfium-render = "0.9.4"
+
+# 图像操作库
+image = "0.25.10"

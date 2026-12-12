@@ -13,11 +13,15 @@ pub mod final_answer;
 pub mod mcp;
 pub mod web_search;
 
+
+
 /// 定义工具 trait
 /// 异步 trait 可以加载异步方法
 ///
 /// 为了可以将 `trait object` 放置在 `Arc` 当中多线程使用
 /// 因此需要其实现 `Send + Sync` trait
+/// 
+/// trait 当中的方法和 trait 有一样的的可见性，不能单独为 trait 当中的方法写 pub ...
 #[async_trait::async_trait]
 pub trait Tool: Send + Sync {
     // =================================

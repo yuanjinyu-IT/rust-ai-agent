@@ -39,7 +39,7 @@ pub enum CalculatorError {}
 
 
 /// 计算器函数的实现
-fn calculator(
+pub fn calculator(
     operator: &str,
     first_number: f64,
     second_number: f64,
@@ -89,10 +89,8 @@ impl Tool for CalculatorTool {
         let result = calculator(&args.operator, args.first_number, args.second_number);
         match result {
             Ok(value) => Ok(value.to_string()),
-            // 这里使用 Ok() 包裹错误描述，是因为返回类型为 Result<String> = Result<String,Error>
-            // 如果返回 Err() 包裹错误描述的话，类型不匹配了，此时返回类型应当为 Result<String,String>
-            // 在这里，我们是不关心返回的错误类型的，只需要让大模型知道有错误即可，所以即便出错了，这里也用 Ok() 包裹
-            Err(err) => Ok(format!("Error: {err}"))
+            // 和 delete_file 一样
+            Err(err) => Err(anyhow::anyhow!("Error: {err}"))
         }
     }
 }

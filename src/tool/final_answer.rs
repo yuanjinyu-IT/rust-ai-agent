@@ -1,5 +1,7 @@
 //! final_answer 工具
 //! 使大模型可以通过工具调用的形式给输出指定的结构体作为最终回答
+//! 
+//! 这个可以看看自己的笔记
 
 use std::marker::PhantomData;
 
@@ -68,7 +70,7 @@ impl<T> Default for FinalAnswerTool<T> {
 
 /// 恒等函数，存在的唯一目的是让工具实现与其它工具保持同一形状：
 /// 都有 `fn xxx(args) -> Result<Output>` 供 `execute` 调用。
-fn final_answer<T>(output: T) -> T {
+pub fn final_answer<T>(output: T) -> T {
     output
 }
 

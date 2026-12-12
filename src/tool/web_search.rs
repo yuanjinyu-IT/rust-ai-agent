@@ -126,7 +126,7 @@ pub struct WebSearchOutput {
 
 
 /// 网络搜索函数
-async fn search_web(args: WebSearchArgs) -> anyhow::Result<WebSearchOutput> {
+pub async fn search_web(args: WebSearchArgs) -> anyhow::Result<WebSearchOutput> {
     
     // 获取 api_key
     let api_key = std::env::var(TAVILY_API_KEY_NAME)
@@ -216,8 +216,8 @@ impl Tool for WebSearchTool {
         let args: WebSearchArgs = serde_json::from_str(args_json)?;
         match search_web(args).await {
             Ok(output) => Ok(serde_json::to_string(&output)?),
-            // 这里的处理和计算器当中逻辑一样
-            Err(err) => Ok(format!("Error: {err}")),
+            // 和 delete_file 一样
+            Err(err) => Err(anyhow::anyhow!("Error: {err}")),
         }
     }
 }
