@@ -8,7 +8,7 @@ use rust_ai_agent::{
         models::GaiaEvalResult,
     },
     llm::semaphore::get_semaphore,
-    tools::build_toolbox,
+    tool::build_toolbox,
 };
 use tokio::task::JoinSet;
 use tracing::Level;

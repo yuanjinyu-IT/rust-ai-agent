@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2024"
 default-run = "rust-ai-agent" # 默认运行的 bin crate 
 
+[[example]]
+name = "test_refactored_mcp_tools"
+path = "examples/test_refactored_mcp_tools.rs"
+
 
 
 [dependencies]
@@ -17,6 +21,9 @@ async-openai = {version = "0.41.0",features = ["chat-completion","embedding"] }
 # 处理环境变量
 dotenvy = "0.15.7"
 
+# HTTP 服务
+axum = "0.8"
+
 
 # ！序列化反序列化！（无敌）
 serde = {version = "1.0.228", features = ["derive"]}
@@ -27,6 +34,10 @@ schemars = "1.2.3"
 
 # 异步运行时
 tokio = {version = "1.52.3" , features = ["full"]}
+
+# tokio 工具
+# 用于服务取消和优雅关闭
+tokio-util = { version = "0.7", features = ["rt"] }
 
 # 基于 tokio 的日志记录库
 tracing = "0.1.44"
@@ -47,7 +58,8 @@ reqwest = { version = "0.13.5", features = ["json"] }
 async-trait = "0.1.92"
 
 # 关于 MCP 服务的
-rmcp = { version = "3.12.0", features = ["client", "server", "macros", "transport-child-process", "transport-io"] }
+rmcp = { version = "3.12.0", features = ["client", "server", "macros", "transport-child-process", "transport-io", "transport-streamable-http-server", "transport-streamable-http-client-reqwest",
+    "reqwest",] }
 
 # 关于时间的
 chrono = "0.4.45"
@@ -78,3 +90,6 @@ pdfium-render = "0.9.4"
 
 # 图像操作库
 image = "0.25.10"
+
+# url 安全编码
+urlencoding = "2.1.3"

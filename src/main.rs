@@ -9,8 +9,8 @@ use rust_ai_agent::{
         ToolConfirmation,
     },
     callback::{context_optimizer::ContextOptimizer, search_compressor::SearchCompressorCallback},
-    constant::{DEEPSEEK_FLASH, QWEN_3_8_FLASH},
-    tools::{build_file_explorer_toolbox, build_toolbox},
+    constant::DEEPSEEK_FLASH,
+    tool::build_toolbox,
 };
 use chrono::Local;
 use uuid::Uuid;
@@ -38,8 +38,7 @@ async fn main() -> anyhow::Result<()> {
 
     // Combine the tutorial's general and file-exploration toolboxes into the
     // complete toolbox used by the terminal application.
-    let mut toolbox = build_toolbox().await?;
-    toolbox.extend(build_file_explorer_toolbox(QWEN_3_8_FLASH));
+    let toolbox = build_toolbox().await?;
     let toolbox = Arc::new(toolbox);
 
     let now = Local::now().format("%Y-%m-%d %H:%M:%S");

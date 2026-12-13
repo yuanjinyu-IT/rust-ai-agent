@@ -1,11 +1,25 @@
 //! 定义自己的 Tool trait
 //! 进行统一
 
-use std::collections::HashMap;
-
 use async_openai::types::chat::{ChatCompletionTool, ChatCompletionTools, FunctionObjectArgs};
+use std::collections::HashMap;
+use std::sync::Arc;
 
-use crate::agent::ExecutionContext;
+use crate::{
+    agent::ExecutionContext,
+    tool::{
+        calculator::CalculatorTool,
+        file::{
+            delete::DeleteFileTool, list::ListFilesTool, read::ReadFileTool,
+            read_media::ReadMediaTool, unzip::UnzipFileTool,
+        },
+        mcp::{
+            expense_client::ExpenseMcpClient, mcp_tool::McpTool,
+            wikipedia_client::WikipediaMcpClient,
+        },
+        web_search::WebSearchTool,
+    },
+};
 
 pub mod calculator;
 pub mod file;
@@ -13,14 +27,12 @@ pub mod final_answer;
 pub mod mcp;
 pub mod web_search;
 
-
-
 /// 定义工具 trait
 /// 异步 trait 可以加载异步方法
 ///
 /// 为了可以将 `trait object` 放置在 `Arc` 当中多线程使用
 /// 因此需要其实现 `Send + Sync` trait
-/// 
+///
 /// trait 当中的方法和 trait 有一样的的可见性，不能单独为 trait 当中的方法写 pub ...
 #[async_trait::async_trait]
 pub trait Tool: Send + Sync {
@@ -89,9 +101,38 @@ pub trait Tool: Send + Sync {
     }
 }
 
+// 是可以并发调用的，因为你的 Tool 是能 Send + Sync 的
 pub type ToolBox = HashMap<String, Box<dyn Tool>>;
 
-/// 暂不实现
 pub async fn build_toolbox() -> anyhow::Result<ToolBox> {
-    todo!()
+    // 组装工具
+
+    // 计算器、网络搜索、文件探索工具
+    let mut tools: Vec<Box<dyn Tool>> = vec![
+        Box::new(CalculatorTool),
+        Box::new(WebSearchTool),
+        Box::new(UnzipFileTool),
+        Box::new(ListFilesTool),
+        Box::new(DeleteFileTool),
+        Box::new(ReadFileTool),
+        Box::new(ReadMediaTool),
+    ];
+
+    // expense mcp 工具
+    let expense_mcp_client = Arc::new(ExpenseMcpClient::connect().await?);
+    for tool in expense_mcp_client.list_tools().await? {
+        tools.push(Box::new(McpTool::new(expense_mcp_client.clone(), tool)));
+    }
+
+    // wikipedia mcp 工具
+    let wikipedia_mcp_client = Arc::new(WikipediaMcpClient::connect().await?);
+
+    for tool in wikipedia_mcp_client.list_tools().await? {
+        tools.push(Box::new(McpTool::new(wikipedia_mcp_client.clone(), tool)));
+    }
+
+    Ok(tools
+        .into_iter()
+        .map(|t| (t.name().to_owned(), t))
+        .collect())
 }

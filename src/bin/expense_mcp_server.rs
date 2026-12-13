@@ -1,3 +1,16 @@
+//! MCP Server 端
+//! 
+//! 需要启动 expense-tracker-api 这个项目
+//! 
+//! 在 MCP Server 端，相当于是为 MCP Client 端提供了服务，或者是说在 Server 端当中定义了工具
+//! Agent 持有 Client 端可以进行调用工具。
+//! 
+//! 只不过是说在这个 Server 端当中的逻辑还是调用其它的 API（以客户端的形式调用其它的 API）
+//! 可以理解为是一层 MCP 的封装
+//! 
+//! `MCP Client` 和 `MCP Server` 的通信方式为 `stdio` 
+
+
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock};
 use rmcp::{ErrorData as McpError, ServiceExt, schemars, tool, tool_router, transport::stdio};
@@ -262,7 +275,7 @@ async fn main() -> anyhow::Result<()> {
     // stdout 是留给 MCP 协议本身通信用的，混进普通日志会把协议搞坏
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
-        .with_max_level(Level::WARN)
+        .with_max_level(Level::INFO)
         .init();
 
     let server = ExpenseServer::new();

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::{gaia::{
     models::{GaiaEvalResult, GaiaOutput, GaiaRow}, solver::{solve_problem_with_retry, solve_problem_with_tools},
-}, tools::ToolBox};
+}, tool::ToolBox};
 
 pub const GAIA_PROMPT: &str = r#"You are a general AI assistant. I will ask you a question.
 First, determine if you can solve this problem with your current capabilities and set "is_solvable" accordingly.

@@ -8,7 +8,7 @@ use backon::{ExponentialBuilder, Retryable};
 use crate::{
     agent::{
         callback::{AfterToolCallback, BeforeLlmCallback, BeforeToolCallback}, confirmation::{PendingToolCall, ToolConfirmation},
-    }, session::manager::{InMemorySessionManager, SessionManager}, tools::ToolBox,
+    }, session::manager::{InMemorySessionManager, SessionManager}, tool::ToolBox,
 };
 
 use super::{

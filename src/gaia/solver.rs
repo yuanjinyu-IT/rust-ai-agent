@@ -7,7 +7,7 @@ use async_openai::types::chat::{
 use backon::{ExponentialBuilder, Retryable};
 use uuid::Uuid;
 
-use crate::{agent::Agent, gaia::models::GaiaOutput, tools::ToolBox};
+use crate::{agent::Agent, gaia::models::GaiaOutput, tool::ToolBox};
 
 pub async fn solve_problem_with_retry(
     model: &str,
