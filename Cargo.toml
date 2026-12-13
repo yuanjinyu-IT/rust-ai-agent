@@ -4,9 +4,6 @@ version = "0.1.0"
 edition = "2024"
 default-run = "rust-ai-agent" # 默认运行的 bin crate 
 
-[[example]]
-name = "test_refactored_mcp_tools"
-path = "examples/test_refactored_mcp_tools.rs"
 
 
 

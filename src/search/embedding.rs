@@ -1,3 +1,4 @@
+use anyhow::Ok;
 use async_openai::types::embeddings::{CreateEmbeddingRequestArgs, EmbeddingInput};
 
 pub async fn embed_texts(texts: &[String], model: &str) -> anyhow::Result<Vec<Vec<f32>>> {
@@ -12,7 +13,6 @@ pub async fn embed_texts(texts: &[String], model: &str) -> anyhow::Result<Vec<Ve
         .build()?;
 
     let response = client.embeddings().create(request).await?;
-
     let mut data = response.data;
     data.sort_by_key(|embedding| embedding.index);
 
@@ -28,4 +28,36 @@ pub async fn embed_text(text: &str, model: &str) -> anyhow::Result<Vec<f32>> {
     vectors
         .pop()
         .ok_or_else(|| anyhow::anyhow!("embedding API returned no vectors"))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{
+        constant::QWEN_3_7_TEXT_EMBEDDING,
+        search::{embedding::embed_texts, similarity::cosine_similarity},
+    };
+
+    #[tokio::test]
+    async fn test_embeddings() -> anyhow::Result<()> {
+        dotenvy::dotenv().ok();
+        let sentences: Vec<String> = vec![
+            "The cat is sleeping on the couch",
+            "A kitten is playing with a toy",
+            "The dog is running in the park",
+        ]
+        .into_iter()
+        .map(|s| s.to_owned())
+        .collect();
+        let embeddings = embed_texts(&sentences, QWEN_3_7_TEXT_EMBEDDING).await?;
+
+        let cat_kitten = cosine_similarity(&embeddings[0], &embeddings[1]);
+        let cat_dog = cosine_similarity(&embeddings[0], &embeddings[2]);
+
+        println!("Cat vs Kitten: {:.3}", cat_kitten);
+        println!("Cat vs Dog: {:.3}", cat_dog);
+
+        assert!(cat_kitten > cat_dog);
+
+        Ok(())
+    }
 }
