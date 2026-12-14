@@ -1,9 +1,35 @@
 //! Agent 的运行时
 //! 也就是运行 Agent 的相关代码
 //! 
+//! ## 重构前后不同
+//! 
+//! ### `final_answer` 工具
+//! 
+//! 目前启用 `final_answer` 工具需要在 `tool.rs` 当中传递
+//! 代码能自动根据有无 `final_answer` 工具来调整
+//! 
+//! --- 
+//! 
+//! ### `HITL` 实现逻辑
+//! 
 //! 在这里写上当前的 `HITL` 逻辑和重构前的不同
 //! - 重构前：在 state 当中保存审批请求和审批结果
 //! - 重构后：在 session 当中保存审批请求，在 state 当中保存审批结果
+//! 
+//! --- 
+//! 
+//! ### context.session.events 当中 ContentItem 当中放置方式
+//! 
+//! 针对的是**发生并发工具调用**的时候
+//! 
+//! - 重构前：`ToolCall` 在一起，`ToolResult` 在一起
+//! - 重构后：一个 `ToolCall` 一个 `ToolResult`
+//! 
+//! `prepare_llm_request` 函数可以将发送给大模型的 `ToolCall` 消息正确处理
+//! 但 `ToolResult` 还是分开的一条一条的。不过这个应该无所谓。
+//! 
+//! 但是会影响到滑动窗口的逻辑！
+
 
 use serde::de::DeserializeOwned;
 
