@@ -53,7 +53,7 @@ pub trait Tool: Send + Sync {
 
     /// 工具的定义
     /// 返回：ChatCompletionTools 这样才能传入工具定义，让大模型调用
-    /// async_openai 库的使用形式
+    /// 符合 async_openai 库的使用方式
     fn definition(&self) -> anyhow::Result<ChatCompletionTools> {
         // 函数对象
         let function = FunctionObjectArgs::default()
