@@ -1,3 +1,8 @@
+//! 将文本切块
+
+
+/// 文本切块函数
+/// 整体逻辑很好理解（有点双指针的意思）
 pub fn fixed_length_chunking(text: &str, chunk_size: usize, overlap: usize) -> Vec<String> {
     assert!(chunk_size > 0, "chunk_size must be greater than 0");
     assert!(overlap < chunk_size, "overlap must be less than chunk_size");

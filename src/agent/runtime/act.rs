@@ -159,14 +159,14 @@ impl Agent {
                     .tool_call_id(tool_call_id.clone())
                     .content(before_callback_result)
                     .build()?
-                    .into()
+                    .into() // 将 ChatCompletionRequestToolMessage 转化为 ChatCompletionRequestMessage
             )
         } else {
 
             // 工具执行前的回调没有值
             // 也就是当前工具继续执行
 
-            // 判断是否存在对应工具
+            // 判断是否存在对应工具，若有就执行，没有就返回错误
             let tool_result = match tool {
                 Some(tool) => tool.execute(&args_json, context).await,
                 None => Err(anyhow::anyhow!( // 我感觉这里需要是 Err！
@@ -174,7 +174,7 @@ impl Agent {
                 )),
             };
 
-            // 构造工具执行状态和结果
+            // 根据 tool_result 构造 status 和 content（工具执行状态， 工具返回结果）
             let (status, content) = match tool_result {
                 Ok(result) => {
                     tracing::info!("Tool call result ({tool_call_id}): {result}");
@@ -198,7 +198,10 @@ impl Agent {
                 }
             }
 
-            // 获得回调执行后的结果
+            // 获得回调执行后的结果 或者是 原来的工具调用结果
+            // 这里使用了 `unwrap_or()` 很方便的
+            // 如果 after_callback_result 有值，那么就是修改后的结果
+            // 如果没有值，就用原来的工具执行结果 content
             let result = after_callback_result.unwrap_or(content);
 
             // 记录事件
@@ -209,7 +212,7 @@ impl Agent {
                     tool_call_id.clone(),
                     tool_name.clone(),
                     status,
-                    result.clone(),
+                    result.clone(), // 存储修改后的结果
                 ))],
             ));
 
@@ -220,7 +223,7 @@ impl Agent {
                     .tool_call_id(tool_call_id.clone())
                     .content(result.clone())
                     .build()?
-                    .into()
+                    .into() // 将 ChatCompletionRequestToolMessage 转化为 ChatCompletionRequestMessage
             )
         }
     }

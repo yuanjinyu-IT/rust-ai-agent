@@ -1,12 +1,28 @@
-use anyhow::Ok;
-use async_openai::types::embeddings::{CreateEmbeddingRequestArgs, EmbeddingInput};
+//! 调用向量化模型对字符串/字符串序列进行向量化
 
+use anyhow::Ok;
+use async_openai::{config::OpenAIConfig, types::embeddings::{CreateEmbeddingRequestArgs, EmbeddingInput}};
+
+use crate::constant::{BAILIAN_BASE_URL, BAILIAN_EMBEDDING_MODEL_API_KEY_NAME};
+
+/// 对字符串序列向量化，得到向量序列（二维数组）
 pub async fn embed_texts(texts: &[String], model: &str) -> anyhow::Result<Vec<Vec<f32>>> {
     if texts.is_empty() {
         return Ok(Vec::new());
     }
 
-    let client = async_openai::Client::new();
+    // 指定 URL 和 API_KEY 的 Client
+    // 避免默认实现
+    let base_url = std::env::var(BAILIAN_BASE_URL)?;
+    let api_key = std::env::var(BAILIAN_EMBEDDING_MODEL_API_KEY_NAME)?;
+
+    let config = OpenAIConfig::new()
+        .with_api_base(base_url)
+        .with_api_key(api_key);
+
+    let client = async_openai::Client::with_config(config);
+
+    // 构造请求
     let request = CreateEmbeddingRequestArgs::default()
         .model(model)
         .input(EmbeddingInput::StringArray(texts.to_vec()))
@@ -22,6 +38,7 @@ pub async fn embed_texts(texts: &[String], model: &str) -> anyhow::Result<Vec<Ve
         .collect())
 }
 
+/// 对字符串进行向量化，得到一个向量（一维的）
 pub async fn embed_text(text: &str, model: &str) -> anyhow::Result<Vec<f32>> {
     let owned = [text.to_string()];
     let mut vectors = embed_texts(&owned, model).await?;

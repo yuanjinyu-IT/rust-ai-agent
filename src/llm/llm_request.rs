@@ -141,6 +141,8 @@ impl LlmRequest {
                 // 若为工具调用结果
                 ContentItem::ToolResult(tool_result) => {
                     messages.push(
+                        // 额外说一点：工具调用结果需要发给大模型，对于大模型来说仍然算是请求
+                        // 因此 `async_openai` 这个库的设计就是 工具执行结果 == ChatCompletionRequestToolMessage
                         ChatCompletionRequestToolMessageArgs::default()
                             .tool_call_id(tool_result.tool_call_id.clone())
                             .content(tool_result.content.to_owned())

@@ -1,3 +1,7 @@
+//! 将 输入/提问 和 分块后的内容 进行向量检索匹配
+//! 
+//! 这里的代码改了，改完的代码更简单一点
+
 use crate::{
     constant::QWEN_3_7_TEXT_EMBEDDING,
     search::{
@@ -6,6 +10,7 @@ use crate::{
     },
 };
 
+/// 匹配结果
 #[derive(Debug)]
 pub struct SearchHit {
     pub text: String,
@@ -17,15 +22,27 @@ pub async fn vector_search(
     chunks: &[String],
     top_k: usize,
 ) -> anyhow::Result<Vec<SearchHit>> {
-    dotenvy::dotenv().ok();
+
+
+    // 将 输入/提问 向量化
     let query_embedding = embed_text(query, QWEN_3_7_TEXT_EMBEDDING).await?;
+    
+    // 将分块后的内容向量化
     let chunks_embedding = embed_texts(chunks, QWEN_3_7_TEXT_EMBEDDING).await?;
+    
+    // 将每一块文本对应的向量和 输入/提问 的向量计算相似度，并收集 （原索引，得分）
     let mut ranks: Vec<(usize, f32)> = chunks_embedding
         .iter()
         .enumerate()
         .map(|(i, ce)| (i, cosine_similarity(&query_embedding, ce)))
         .collect();
+
+    // 依据相似度的得分进行排序
+    // 依旧是 “反过来” 的
+    // 大的值放在前面
     ranks.sort_by(|a, b| b.1.total_cmp(&a.1));
+    
+    // 收集匹配结果
     let top_chunks: Vec<SearchHit> = ranks
         .into_iter()
         .map(|(i, similarity)| SearchHit {
