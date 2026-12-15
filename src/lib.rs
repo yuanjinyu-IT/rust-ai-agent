@@ -6,3 +6,4 @@ pub mod agent;
 pub mod session;
 pub mod search;
 pub mod gaia;
+pub mod memory;

@@ -1,15 +1,94 @@
-//! 单次调用大模型，支持 返回文本 / 指定字段的结构体（strict模式）
+//! 单次调用大模型，支持 返回文本/指定字段的结构体（strict模式）
+//! 
+//! --- 
+//! 
+//! 对于文本类型的回答，也定义了对应的结构体在 `llm_answer.rs` 当中。这样做的目的还是为了只编写一个函数
+//! 不需要分别编写函数，使得可以共用一套逻辑
+//! 
+//! --- 
+//! 
 //! 在 `enforce_strict_json_schema` 函数当中，牵扯到了 Json 的相关知识，看笔记吧（ep-11）
 //! 
-//! DeepSeek也支持这样的形式，不需要改
+//! --- 
+//! 
+//! DeepSeek也支持这样的形式，不需要改代码
 
-use async_openai::types::chat::{
-    ChatCompletionRequestMessage, ChatCompletionRequestUserMessageArgs,
-    CreateChatCompletionRequestArgs, ResponseFormat, ResponseFormatJsonSchema,
+
+use anyhow::Context;
+use async_openai::{
+    error::OpenAIError,
+    types::chat::{
+        ChatCompletionRequestMessage, ChatCompletionRequestUserMessageArgs,
+        CreateChatCompletionRequestArgs, ResponseFormat, ResponseFormatJsonSchema,
+    },
 };
 use backon::{ExponentialBuilder, Retryable};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
+
+
+/// 调用大模型 
+/// 这里的逻辑实际没改变的
+/// 
+/// 使用泛型参数 T 的形式，避免分别编写两个函数来指定模型输出文本/结构化数据
+/// 
+/// 这里的 T 要实现 DeserializeOwned 的原因和 `final_answer.rs` 那里的原因是一样的，可以看看（serde 的零拷贝实现）
+pub async fn ask<T>(model: &str, prompt: &str) -> anyhow::Result<T>
+where
+    T: schemars::JsonSchema + DeserializeOwned,
+{
+    let client = async_openai::Client::new();
+
+    let mut schema = serde_json::to_value(schemars::schema_for!(T))?;
+    enforce_strict_json_schema(&mut schema);
+
+    let messages: Vec<ChatCompletionRequestMessage> = vec![
+        ChatCompletionRequestUserMessageArgs::default()
+            .content(prompt)
+            .build()?
+            .into(),
+    ];
+
+    let request = CreateChatCompletionRequestArgs::default()
+        .model(model)
+        .messages(messages)
+        .response_format(ResponseFormat::JsonSchema {
+            json_schema: ResponseFormatJsonSchema {
+                name: "response".to_string(),
+                description: None,
+                schema,
+                strict: Some(true),
+            },
+        })
+        .build()?;
+
+    let response = (|| async { client.chat().create(request.clone()).await })
+        .retry(ExponentialBuilder::default().with_max_times(3))
+        .when(is_retryable) // 返回值为 true 的时候，才重试
+        .await
+        .context("LLM request failed")?;
+
+    let message = response
+        .choices
+        .into_iter()
+        .next()
+        .ok_or_else(|| anyhow::anyhow!("LLM returned no choices"))?
+        .message;
+
+    // 如果拒绝回答，输出拒绝原因（可能是模型厂商 API 服务触发的，也可能是大模型本身回复的）
+    if let Some(refusal) = message.refusal {
+        return Err(anyhow::anyhow!("LLM refused to answer: {refusal}"));
+    }
+
+    let content = message
+        .content
+        .ok_or_else(|| anyhow::anyhow!("LLM returned empty content"))?;
+
+    // 利用 from_str(&content) 的形式将模型输出返回为指定类型（文本/结构化数据）
+    serde_json::from_str(&content).with_context(|| format!("failed to parse LLM output: {content}"))
+}
+
+
 
 /// OpenAI 的 strict JSON Schema 模式对 object 节点有两条额外要求，
 /// `schemars::schema_for!()` 默认都不满足，需要在发请求前手动修补：
@@ -68,88 +147,21 @@ fn enforce_strict_json_schema(schema: &mut Value) {
 
 }
 
-/// 调用大模型返回文本
-pub async fn ask_text(model: &str, prompt: &str) -> anyhow::Result<String> {
-    let client = async_openai::Client::new();
-    let messages: Vec<ChatCompletionRequestMessage> = vec![
-        ChatCompletionRequestUserMessageArgs::default()
-            .content(prompt)
-            .build()?
-            .into(),
-    ];
 
-    let request = CreateChatCompletionRequestArgs::default()
-        .model(model)
-        .messages(messages)
-        .build()?;
-
-    let response = (|| async { client.chat().create(request.clone()).await })
-        .retry(ExponentialBuilder::default().with_max_times(3))
-        .await?;
-
-    response
-        .choices
-        .into_iter()
-        .next()
-        .and_then(|c| c.message.content)
-        .ok_or_else(|| anyhow::anyhow!("No content in response"))
+// 根据返回的错误来判断是否进行重试
+// 这个不赖，看看 async_openai 当中的错误
+fn is_retryable(e: &OpenAIError) -> bool {
+    match e {
+        OpenAIError::Reqwest(_) => true,
+        OpenAIError::ApiError(api) => matches!(
+            api.api_error.r#type.as_deref(),
+            Some("rate_limit_exceeded" | "server_error")
+        ),
+        _ => false,
+    }
 }
 
 
-
-/// 调用大模型返回结构化数据（Key）
-/// 
-/// 这个泛型设计我是真的觉得有说法
-pub async fn ask_structured<T>(model: &str, prompt: &str) -> anyhow::Result<T>
-where
-    T: schemars::JsonSchema + DeserializeOwned,
-{
-    let client = async_openai::Client::new();
-    let schema = schemars::schema_for!(T);
-    let mut schema_json = serde_json::to_value(&schema)?;
-    enforce_strict_json_schema(&mut schema_json);
-
-
-    // tracing::info!("修改后符合 strict 模式的 JsonSchema {:#?}", schema_json);
-
-
-    let messages: Vec<ChatCompletionRequestMessage> = vec![
-        ChatCompletionRequestUserMessageArgs::default()
-            .content(prompt)
-            .build()?
-            .into(),
-    ];
-
-    // 这里的构造请求是关键
-    // 就是 .response_format() 的参数传递
-    let request = CreateChatCompletionRequestArgs::default()
-        .model(model)
-        .messages(messages)
-        .response_format(ResponseFormat::JsonSchema {
-            json_schema: ResponseFormatJsonSchema {
-                name: "structured_output".to_string(),
-                description: None,
-                schema: schema_json,
-                strict: Some(true),
-            },
-        })
-        .build()?;
-
-    let response = (|| async { client.chat().create(request.clone()).await })
-        .retry(ExponentialBuilder::default().with_max_times(3))
-        .await?;
-
-    // tracing::info!("大模型响应：{:#?}", response);
-
-    let content = response
-        .choices
-        .into_iter()
-        .next()
-        .and_then(|c| c.message.content)
-        .ok_or_else(|| anyhow::anyhow!("No content in response"))?;
-
-    Ok(serde_json::from_str(&content)?)
-}
 
 
 
@@ -157,10 +169,11 @@ where
 #[cfg(test)]
 mod tests {
 
-    use crate::{constant::DEEPSEEK_FLASH, llm::ask::ask_structured};
+    use super::ask;
     use schemars::JsonSchema;
     use serde::Deserialize;
     use tracing::Level;
+    use crate::{constant::DEEPSEEK_FLASH, llm::llm_answer::TextAnswer};
 
     #[allow(unused)]
     #[derive(Debug, JsonSchema, Deserialize, Clone)]
@@ -190,11 +203,20 @@ mod tests {
             .init();
 
         // 获取结果
-        // 涡轮鱼写法指定泛型类型
-        let result =
-            ask_structured::<TestOutputStruct>(DEEPSEEK_FLASH, "把大象装进冰箱需要几步？").await?;
+        
+        // ====== 涡轮鱼写法指定泛型类型 ======
 
-        println!("最终结果 {:#?}", result);
+        // 文本结果
+        let result_text = 
+            ask::<TextAnswer>(DEEPSEEK_FLASH,"把大象装进冰箱需要几步？").await?;
+
+        // 结构化结果
+        let result_structured =
+            ask::<TestOutputStruct>(DEEPSEEK_FLASH, "把大象装进冰箱需要几步？").await?;
+
+        println!("文本结果 {}", result_text);
+
+        println!("结构化结果 {:#?}", result_structured);
 
         Ok(())
     }

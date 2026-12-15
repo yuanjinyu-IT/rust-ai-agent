@@ -24,8 +24,6 @@ use crate::{
 /// 压缩的是工具调用请求当中的参数
 /// 
 /// 使用 LazyLock 创建全局唯一实例，只会创建一次，避免这种固定数据反复创建
-/// 
-/// 目前没有 `create_file` 工具，但还是先留着
 static TOOLCALL_COMPACTION_RULES: LazyLock<HashMap<&'static str, &'static str>> =
     LazyLock::new(|| HashMap::from([("create_file", "[Content saved to file]")]));
 

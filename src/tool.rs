@@ -21,6 +21,7 @@ pub mod file;
 pub mod final_answer;
 pub mod mcp;
 pub mod web_search;
+pub mod memory_tool;
 
 /// 定义工具 trait
 /// 异步 trait 可以加载异步方法
