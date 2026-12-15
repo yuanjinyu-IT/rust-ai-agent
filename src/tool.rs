@@ -6,18 +6,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::{
-    agent::ExecutionContext,
-    tool::{
-        calculator::CalculatorTool,
-        file::{
-            delete::DeleteFileTool, list::ListFilesTool, read::ReadFileTool,
-            read_media::ReadMediaTool, unzip::UnzipFileTool,
-        },
-        mcp::{
+    agent::ExecutionContext, tool::{
+        calculator::CalculatorTool, file::{
+            create::CreateFileTool, delete::DeleteFileTool, list::ListFilesTool, read::ReadFileTool, read_media::ReadMediaTool, unzip::UnzipFileTool,
+        }, mcp::{
             expense_client::ExpenseMcpClient, mcp_tool::McpTool,
             wikipedia_client::WikipediaMcpClient,
-        },
-        web_search::WebSearchTool,
+        }, web_search::WebSearchTool,
     },
 };
 
@@ -107,7 +102,7 @@ pub type ToolBox = HashMap<String, Box<dyn Tool>>;
 pub async fn build_toolbox() -> anyhow::Result<ToolBox> {
     // 组装工具
 
-    // 计算器、网络搜索、文件探索工具
+    // 计算器、网络搜索、文件相关工具
     let mut tools: Vec<Box<dyn Tool>> = vec![
         Box::new(CalculatorTool),
         Box::new(WebSearchTool),
@@ -116,6 +111,7 @@ pub async fn build_toolbox() -> anyhow::Result<ToolBox> {
         Box::new(DeleteFileTool),
         Box::new(ReadFileTool),
         Box::new(ReadMediaTool),
+        Box::new(CreateFileTool),
     ];
 
     // expense mcp 工具
