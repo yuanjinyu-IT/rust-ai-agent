@@ -147,6 +147,16 @@ impl Agent {
                     // 修改执行上下文当中的 final_result 字段！
                     // 否则一直是 None！！！
                     context.final_result = Some(final_result);
+
+
+                    // run 函数返回前，执行 任务完成后的回调
+                    // 直接执行即可，这里的应该是 BroadCast 类型的回调
+                    // 也可能是 Pipeline
+                    // 但是因为只有一个回调函数，也无法断定
+                    for callback in &self.after_task_callbacks {
+                        callback.after_task_call(&context.session).await;
+                    }
+
                     
                     // 返回最终结果
                     return Ok(AgentResult::new(

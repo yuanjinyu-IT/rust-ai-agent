@@ -9,17 +9,9 @@ use async_openai::types::chat::ChatCompletionTools;
 use crate::{
     agent::{
         callback::{
-            after_tool_callback::AfterToolCallback, before_llm_callback::BeforeLlmCallback,
-            before_tool_callback::BeforeToolCallback,
-        },
-        context::ExecutionContext,
-        event::{AgentEvent, ContentItem, ToolResult, ToolResultStatus},
-        tool_confirmation::ToolConfirmation,
-    },
-    constant::{AGENT_NAME, FINAL_ANSWER_TOOL_NAME},
-    llm::llm_request::{LlmRequest, ToolChoice},
-    session::session_manager::{InMemorySessionManager, SessionManager},
-    tool::ToolBox,
+            after_task_callback::AfterTaskCallback, after_tool_callback::AfterToolCallback, before_llm_callback::BeforeLlmCallback, before_tool_callback::BeforeToolCallback,
+        }, context::ExecutionContext, event::{AgentEvent, ContentItem, ToolResult, ToolResultStatus}, tool_confirmation::ToolConfirmation,
+    }, constant::{AGENT_NAME, FINAL_ANSWER_TOOL_NAME}, llm::llm_request::{LlmRequest, ToolChoice}, session::session_manager::{InMemorySessionManager, SessionManager}, tool::ToolBox,
 };
 
 
@@ -44,6 +36,8 @@ pub struct Agent {
     pub after_tool_callbacks: Vec<Arc<dyn AfterToolCallback>>,
     /// 模型调用前的回调函数列表
     pub before_llm_callbacks: Vec<Arc<dyn BeforeLlmCallback>>,
+    /// 任务完成后的回调函数列表
+    pub after_task_callbacks: Vec<Arc<dyn AfterTaskCallback>>,
     /// 会话管理器
     /// 这里也重构了，使用了 trait 对象的方式
     pub session_manager: Box<dyn SessionManager>,
@@ -61,6 +55,7 @@ impl Agent {
             before_tool_callbacks: Vec::new(),
             after_tool_callbacks: Vec::new(),
             before_llm_callbacks: Vec::new(),
+            after_task_callbacks: Vec::new(),
             // 这样的实现针对于当前只有 InMemorySessionManager 的情况
             // 否则的话，还是应该传递进来 
             session_manager: Box::new(InMemorySessionManager::new()),
@@ -97,6 +92,14 @@ impl Agent {
         self.before_llm_callbacks.push(callback);
         self
     }
+
+
+    /// 添加任务完成后的回调函数
+    pub fn with_after_task_callbacks(mut self, callback: Arc<dyn AfterTaskCallback>) -> Self {
+        self.after_task_callbacks.push(callback);
+        self
+    }
+
 
     /// 添加会话管理器
     /// 这里的 `impl SessionMaagner + 'static` 是有说法的
