@@ -20,25 +20,25 @@
 
 
 use std::collections::HashSet;
-use async_openai::types::chat::{
-    ChatCompletionRequestSystemMessageArgs, ChatCompletionRequestUserMessageArgs,
-    CreateChatCompletionRequestArgs,
-};
 use serde_json::Value;
 
 use crate::{
     agent::{
         callback::before_llm_callback::context_optimizer::{ContextOptimizer, count_token},
         event::ContentItem,
-    },
-    llm::llm_request::LlmRequest,
-    session::model::Session,
+    }, llm::{ask::ask, llm_answer::TextAnswer, llm_request::LlmRequest}, session::model::Session,
 };
+
+
+
 
 const SUMMARIZATION_PROMPT: &str = "You are summarizing an AI agent's work-in-progress \
 history. Given the execution history below, write a short, structured summary covering: \
 1) key findings so far, 2) tools that were called, 3) what remains to be done. \
 Be concise — a few sentences is enough.\n\nExecution history:\n{history}";
+
+
+
 
 /// 直接为 ContextOptimizer 实现方法
 /// 避免重复构造结构体
@@ -234,31 +234,21 @@ impl ContextOptimizer {
     }
 
     /// 调用大模型进行总结
+    /// 
+    /// 可复用 `llm/ask.rs` 也可以不用
+    /// 差别主要在于是系统提示词，还是用户提示词 发给大模型
+    /// 
+    /// 我决定用了！还能使用上 TextAnswer 结构体
     async fn generate_summary(&self, history: &str) -> anyhow::Result<String> {
-        let client = async_openai::Client::new();
-        let request = CreateChatCompletionRequestArgs::default()
-            .model(self.model.clone())
-            .messages(vec![
-                ChatCompletionRequestSystemMessageArgs::default()
-                    .content(SUMMARIZATION_PROMPT.replace("{history}", history))
-                    .build()?
-                    .into(),
-                ChatCompletionRequestUserMessageArgs::default()
-                    .content("Please summarize.")
-                    .build()?
-                    .into(),
-            ])
-            .max_tokens(512u32)
-            .build()?;
 
-        let response = client.chat().create(request).await?;
+        let mut prompt = SUMMARIZATION_PROMPT
+            .replace("{history}", history);
+        
+        prompt.push_str("\n\n Please summarize");
 
-        Ok(response
-            .choices
-            .into_iter()
-            .next()
-            .and_then(|choice| choice.message.content)
-            .unwrap_or_default())
+        let response = ask::<TextAnswer>(&self.model, &prompt).await?;
+        
+        Ok(response.text)
     }
 }
 
