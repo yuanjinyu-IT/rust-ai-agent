@@ -168,7 +168,7 @@ impl Agent {
             LlmRequest::new(self.instructions.clone(),content_items).with_tool_choice(tool_choice);
         
         // 对构造好的请求执行回调函数（模型调用前的回调）
-        // 进行执行上下文的瘦身 和 记忆注入
+        // 进行 执行上下文的瘦身 和 记忆注入
         // 这里的回调逻辑是 Pipeline 类型的
         for before_llm_callback in &self.before_llm_callbacks {
             before_llm_callback
