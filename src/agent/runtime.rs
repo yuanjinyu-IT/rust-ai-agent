@@ -133,9 +133,7 @@ impl Agent {
                 },
                 // 执行完毕
                 StepResult::Final(final_result) => {
-
-
-
+                    
                     // 不论是否有 final_answer 工具，都将其转为 Value 类型
                     let value = if self.has_final_answer_tool() {
                         serde_json::from_str::<serde_json::Value>(&final_result)?

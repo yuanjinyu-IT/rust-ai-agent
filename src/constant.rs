@@ -1,4 +1,4 @@
-// 关键常量名
+// 环境变量名
 pub const OPENAI_BASE_URL: &str = "OPENAI_BASE_URL";
 pub const OPENAI_API_KEY: &str = "OPENAI_API_KEY";
 pub const HUGGING_FACE_TOKEN_NAME: &str = "HF_TOKEN";
@@ -7,16 +7,18 @@ pub const BAILIAN_BASE_URL: &str = "BAILIAN_BASE_URL";
 pub const BAILIAN_EMBEDDING_MODEL_API_KEY_NAME: &str = "BAILIAN_EMBEDDING_MODEL_API_KEY";
 pub const BAILIAN_ALL_MODEL_API_KEY_NAME: &str = "BAILIAN_ALL_MODEL_API_KEY";
 
-
-// 模型名字
+// 模型名
 pub const DEEPSEEK_FLASH: &'static str = "deepseek-flash"; // Agent 的主模型
 pub const QWEN_3_7_TEXT_EMBEDDING: &'static str = "qwen3.7-text-embedding"; // 向量化模型（在百炼平台上调用）
 pub const QWEN_3_8_FLASH: &'static str = "qwen3.8-flash"; // 视觉理解模型（在百炼平台上调用）
 pub const QWEN_3_8_OMNI_FLASH: &'static str="qwen3.8-omni-flash"; // 全模态模型，支持音频、视频、图片（在百炼平台调用）
 
-pub const AGENT_NAME: &str = "study-agent";
+// 关键常量  
+pub const AGENT_NAME: &str = "rust-ai-agent";
 pub const FINAL_ANSWER_TOOL_NAME: &str = "final_answer";
 
+
+// 系统提示词（可以根据需要来修改的）
 pub const SYSTEM_INSTRUCTION: &str = r#"你是一名面向儿童(尤其是中国儿童)的学习助手。
 
 你的主要目标不是简单地告诉孩子答案，而是帮助孩子**理解、记忆和运用知识**。
