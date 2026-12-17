@@ -64,21 +64,28 @@ impl AgentEvent {
 /// 对比 serde 默认的 externally tagged 风格（`{ "Message": { ... } }`），
 /// 这种扁平结构更贴近常见 API 的 `{ "type": "...", ... }` 约定，
 /// 也更方便下游按 `type` 分流处理。
+/// 
+/// --- 
 ///
 /// # 约束
 ///
 /// internally tagged 要求每个变体的负载是 **struct 或 map**（newtype 包裹 struct
 /// 亦可）。不能用于 tuple variant（如 `Count(u32)`），否则 derive 时会报错。
+/// 
+/// --- 
 ///
 /// # 反序列化
 ///
 /// 收到 `{"type": "tool_result", ...}` 时会根据 `"type"` 的值构造
 /// `ContentItem::ToolResult`；未知的 `"type"` 值会反序列化失败。
 /// 
+/// --- 
 /// 
 /// # 为什么这样做？
-/// 还是为了符合 OpenAI 的 API 规范
-#[derive(Debug, Serialize, Deserialize, Clone)]
+/// 
+/// 我觉得这么做就是为了便于调试吧，比较直观。因为这个类型也不在网络上传递啊
+/// 只是项目当中的辅助类型。不过刚好学习一下 `serde` 和 `Json` 知识
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ContentItem {
     /// 普通对话消息（user / assistant）。
@@ -97,12 +104,17 @@ pub enum ContentItem {
 pub struct Message {
     pub role: String,
     pub content: String,
+    /// 为了适配 DeepSeek 调用而加上的可选字段
+    /// 如果为 None 不进行序列化/反序列化
+    /// 这样应该可以适配不同类型的API？
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reasoning_content: Option<String>,
 }
 
 
 impl Message {
-    pub fn new(role: String, content: String) -> Self {
-        Self { role, content }
+    pub fn new(role: String, content: String, reasoning_content: Option<String>) -> Self {
+        Self { role, content, reasoning_content}
     }
 }
 
@@ -113,14 +125,20 @@ pub struct ToolCall {
     pub tool_call_id: String,
     pub name: String,
     pub arguments: serde_json::Value,
+    /// 为了适配 DeepSeek 调用而加上的可选字段
+    /// 如果为 None 不进行序列化/反序列化
+    /// 这样应该可以适配不同类型的API？
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reasoning_content: Option<String>, 
 }
 
 impl ToolCall {
-    pub fn new(tool_call_id: String, name: String, arguments: serde_json::Value) -> Self {
+    pub fn new(tool_call_id: String, name: String, arguments: serde_json::Value, reasoning_content: Option<String>) -> Self {
         Self {
             tool_call_id,
             name,
             arguments,
+            reasoning_content,
         }
     }
 }

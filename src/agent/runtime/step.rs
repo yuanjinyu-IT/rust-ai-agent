@@ -68,6 +68,7 @@ impl Agent {
                 vec![ContentItem::Message(Message::new(
                     "assistant".to_owned(),
                     content.clone(),
+                    None,
                 ))]
             ));
 
@@ -105,6 +106,90 @@ impl Agent {
 
         // 如果能走到这里，说明存在工具调用，但是不存在 final_answer 工具调用
         // 因此需要继续执行
+        Ok(StepResult::Continue)
+        
+    }
+
+
+    /// 适配调用 DeepSeek 大模型的 Agent 
+    /// 执行**一步**的函数
+    /// 
+    /// 传入 client 和 执行上下文
+    pub async fn step_adapt_deepseek(
+        &self,
+        client: &async_openai::Client<OpenAIConfig>,
+        context: &mut ExecutionContext,
+    ) -> anyhow::Result<StepResult> {
+        
+        let llm_request = self.prepare_llm_request(context).await?;
+        
+        // 调用 DeepSeek 大模型
+        let response = self.think_adapt_deepseek(client, llm_request).await?;
+
+        let choice = response
+            .choices
+            .into_iter()
+            .next()
+            .ok_or_else(||anyhow::anyhow!("Model returned no choices"))?;
+
+        let finish_reason = choice.finish_reason;
+        let response_message = choice.message;
+
+        if let Some(tool_calls) = response_message.inner.tool_calls {
+            // 存在工具调用的时候也会有 思维链
+            
+            let reasoning_content = response_message.reasoning_content.clone().unwrap_or_default();
+            
+            println!(" AI(reasoning_content)> {reasoning_content}"); // 打印思维链
+
+
+            self.act_all_adapt_deepseek(&tool_calls, context, response_message.reasoning_content.clone()).await?;
+
+            if let Some(output) = self.final_answer_output(context) {
+                return Ok(StepResult::Final(output));
+            }
+
+        } else if let Some(content) = response_message.inner.content {
+            // 没有工具调用，但是存在回答的化，肯定有思维链条
+
+
+            let reasoning_content = response_message.reasoning_content.unwrap_or_default();
+
+            println!(" AI(reasoning_content)> {reasoning_content}"); // 打印思维链
+            println!(" AI(content)> {content}"); // 打印结果
+            
+            // 记录事件
+            context.session.add_event(AgentEvent::new(
+                context.execution_id.clone(),
+                "agent",
+                vec![ContentItem::Message(Message::new(
+                    "assistant".to_owned(),
+                    content.clone(),
+                    Some(reasoning_content),
+                ))]
+            ));
+
+
+            if self.has_final_answer_tool() {
+                return Ok(StepResult::Continue)
+            }
+
+            return Ok(StepResult::Final(content))
+
+        } else {
+
+            if let Some(refusal) = &response_message.inner.refusal {
+                tracing::warn!("Model refused: {refusal}");
+            }
+
+            anyhow::bail!(
+                "Empty response from model: finish_reason={:?}, message={:?}",
+                finish_reason,
+                response_message
+            );
+        }
+
+
         Ok(StepResult::Continue)
         
     }

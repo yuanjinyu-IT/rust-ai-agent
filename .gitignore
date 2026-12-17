@@ -2,3 +2,4 @@
 Cargo.lock
 .env
 pdfium.dll
+memory_test.db

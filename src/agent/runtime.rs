@@ -78,6 +78,7 @@ impl Agent {
                 vec![ContentItem::Message(Message::new(
                     "user".to_owned(),
                     user_prompt.to_owned(),
+                    None,
                 ))]
             );
 
@@ -161,6 +162,118 @@ impl Agent {
                     // 返回最终结果
                     return Ok(AgentResult::new(
                         serde_json::from_value(value)?, // 将其转为指定类型（可以是一个 struct 也可以是一个 String，若为前者需要使用 final_answer 工具）
+                        context,
+                        AgentStatus::Complete,
+                    ));
+                }
+            }
+        }
+    }
+
+    /// DeepSeek 大模型
+    /// Agent 运行的主函数！
+    /// 
+    /// 这里的 `T: DeserializeOwned` 和 `final_answer` 那里的原因是一样的
+    /// 返回类型 `AgentResult<T>`
+    /// 
+    /// 将原来的 `run` 和 `run_structured` 写在一起了
+    /// 可以返回 文本 / 结构化数据 
+    pub async fn run_adapt_deepseek<T: DeserializeOwned>(
+        &self,
+        user_prompt: &str,
+        session_id: &str,
+        tool_confirmations: Option<Vec<ToolConfirmation>>, // 审批结果必须是调用 run 函数的函数 A 来传递进来的，在 run 函数执行期间会产生审批
+    ) -> anyhow::Result<AgentResult<T>> {
+        
+
+        let session = self.session_manager.get_or_create(session_id, None).await?;
+
+        let mut context = ExecutionContext::new(session);
+
+        if !user_prompt.is_empty() {
+
+
+            let user_event = AgentEvent::new(
+                context.execution_id.clone(),
+                "user".to_owned(),
+                vec![ContentItem::Message(Message::new(
+                    "user".to_owned(),
+                    user_prompt.to_owned(),
+                    None,
+                ))]
+            );
+
+            context.session.add_event(user_event);
+        }
+
+ 
+        if let Some(confirmations) = tool_confirmations {
+            let value = serde_json::to_value(&confirmations)?;
+            context
+                .session
+                .state
+                .insert("tool_confirmations".to_string(), value);
+        }
+
+
+        let client = async_openai::Client::new();
+        
+        println!("You> {user_prompt}"); 
+
+
+
+        loop {
+
+            if context.current_step >= self.max_steps {
+                anyhow::bail!(
+                    "Agent exceeded the maximum of {} steps without a final answer",
+                    self.max_steps
+                );
+            }
+
+
+            match self.step_adapt_deepseek(&client, &mut context).await? {
+
+                StepResult::Continue => {
+
+                    context.increment_step();
+                    
+
+                    if !context.session.pending_tool_calls.is_empty() {
+
+                        self.session_manager.save(context.session.clone()).await?;
+
+                        return Ok(AgentResult::new(
+                            None,
+                            context,
+                            AgentStatus::PendingConfirmation,
+                        ));
+                    }
+                    
+                },
+
+                StepResult::Final(final_result) => {
+                    
+
+                    let value = if self.has_final_answer_tool() {
+                        serde_json::from_str::<serde_json::Value>(&final_result)?
+                    } else {
+                        serde_json::Value::String(final_result.clone())
+                    };
+
+
+                    self.session_manager.save(context.session.clone()).await?;
+
+
+                    context.final_result = Some(final_result);
+
+                    for callback in &self.after_task_callbacks {
+                        callback.after_task_call(&context.session).await;
+                    }
+
+                
+                    return Ok(AgentResult::new(
+                        serde_json::from_value(value)?, 
                         context,
                         AgentStatus::Complete,
                     ));

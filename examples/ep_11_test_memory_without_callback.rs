@@ -91,7 +91,7 @@ async fn main() -> anyhow::Result<()> {
 
 
     let result = agent
-        .run::<TextAnswer>(
+        .run_adapt_deepseek::<TextAnswer>(
             "一个圆的直径是 10 厘米,它的面积是多少?(π 取 3.14)",
             &session_a,
             None,
@@ -99,6 +99,9 @@ async fn main() -> anyhow::Result<()> {
         .await?;
 
     println!("Result: {result}");
+    
+    // 看看执行上下文吧
+    tracing::info!("\n\n======\n检查一下执行上下文：\n{:#?}",result.context);
 
     // ============================================================
     // STEP 2: 追加对错反馈,保存记忆
@@ -115,6 +118,7 @@ async fn main() -> anyhow::Result<()> {
             "user".to_string(),
             "[家长反馈] 答对了,正确答案是 78.5 平方厘米,方法是先把直径除以 2 得到半径,再用 π r²。"
                 .to_string(),
+                None,
         ))],
     ));
 
@@ -146,7 +150,7 @@ async fn main() -> anyhow::Result<()> {
 
     let session_b = Uuid::new_v4().to_string();
     let result = agent
-        .run::<TextAnswer>(
+        .run_adapt_deepseek::<TextAnswer>(
             "一个圆的直径是 20 厘米,它的面积是多少?(π 取 3.14)",
             &session_b,
             None,

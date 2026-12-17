@@ -182,6 +182,9 @@ impl TaskMemoryManager {
     /// 就是为了让大模型知道以前发生了什么，好让他能够进行 提炼/总结 经验/记忆
     /// 
     /// 在 执行上下文瘦身--总结 当中有类似的 有损预处理函数
+    /// 
+    /// 
+    /// 这里我的想法是先不处理 reasoning_content 了，也就是不再将执行历史当中的思考链发给大模型了（因为这里的逻辑本来就是执行一次模型调用）
     fn format_execution_history(events: &[AgentEvent]) -> String {
         let mut lines = Vec::new();
         for event in events {
@@ -219,11 +222,12 @@ mod memory_manager_tests {
             "exec-1",
             "user",
             vec![
-                ContentItem::Message(Message::new("user".to_string(), "帮我算一下".to_string())),
+                ContentItem::Message(Message::new("user".to_string(), "帮我算一下".to_string(),None)),
                 ContentItem::ToolCall(ToolCall {
                     tool_call_id: "call-1".to_string(),
                     name: "calculator".to_string(),
                     arguments: serde_json::json!({"expr": "1+1"}),
+                    reasoning_content: Some("需要调用计算器来计算".to_string()),
                 }),
                 ContentItem::ToolResult(ToolResult::new(
                     "call-1".to_string(),

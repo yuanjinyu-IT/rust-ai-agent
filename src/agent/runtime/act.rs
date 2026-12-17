@@ -61,6 +61,7 @@ impl Agent {
                                 tool_call.id.clone(),
                                 tool_call.function.name.clone(),
                                 arguments.clone(),
+                                None,
                             ))]
                         ));
 
@@ -117,6 +118,7 @@ impl Agent {
                 tool_call_id.clone(),
                 tool_name.clone(),
                 serde_json::from_str(&args_json)?,
+                None,
             ))],
         ));
 
@@ -224,6 +226,204 @@ impl Agent {
                     .content(result.clone())
                     .build()?
                     .into() // 将 ChatCompletionRequestToolMessage 转化为 ChatCompletionRequestMessage
+            )
+        }
+    }
+
+
+
+
+
+    /// 适配 DeepSeek 大模型
+    /// 
+    /// 执行全部工具调用的函数
+    /// 
+    /// ## 注意点
+    /// 1. 在这里需要加入回调逻辑（工具相关的两个节点）
+    /// 2. 若工具的调用当中如果需要人工审批，那么就要写入会话当中并保存（和之前不同，之前是写入 state 当中）
+    pub async fn act_all_adapt_deepseek(
+        &self,
+        tool_calls: &[ChatCompletionMessageToolCalls],
+        context: &mut ExecutionContext,
+        reasoning_content: Option<String>,
+    ) -> anyhow::Result<()> {
+        
+
+        for toolcall in tool_calls {
+            match toolcall {
+                ChatCompletionMessageToolCalls::Function(tool_call) => {
+
+                    if let Some(tool) = self.toolbox.get(&tool_call.function.name) 
+                        && tool.requires_confirmation()
+                    {
+
+                        let arguments = serde_json::from_str(&tool_call.function.arguments).unwrap_or(serde_json::Value::Null);
+
+                        // 工具调用请求的 Event 
+                        // 需要审批的工具调用请求
+                        // 这里必须要注意，面对并发工具调用请求的时候，一个工具调用是一个 Event 进行存储了！
+                        // 每次我都将 reasoning_content 克隆进去了
+                        // 但是在构建请求副本的时候，可以自动解决这个问题，就是模型看到的仍然只有一个 reasoning_content
+                        // 即便是并发工具调用请求
+                        context.session.add_event(AgentEvent::new(
+                            context.execution_id.clone(),
+                            "assistant",
+                            vec![ContentItem::ToolCall(ToolCall::new(
+                                tool_call.id.clone(),
+                                tool_call.function.name.clone(),
+                                arguments.clone(),
+                                reasoning_content.clone(),
+                            ))]
+                        ));
+
+
+                        context.session.add_pending_tool_call(PendingToolCall::new(
+                            tool_call.clone(),
+                            tool.get_confirmation_message(&arguments),
+                        ));
+                        continue;
+                    }
+
+                    self.act_adapt_deepseek(tool_call, context, reasoning_content.clone()).await?;
+                },
+
+                ChatCompletionMessageToolCalls::Custom(custom_tool_call) => {
+                    tracing::info!("Custom tool call not implemented");
+                    context.session.add_event(AgentEvent::new(
+                        context.execution_id.clone(),
+                        "agent", 
+                        vec![ContentItem::ToolResult(ToolResult::new(
+                            custom_tool_call.id.clone(),
+                            custom_tool_call.custom_tool.name.clone(),
+                            ToolResultStatus::Error,
+                            "Custom tool call not implemented".to_owned(),
+                        ))],
+                    ));
+                }
+            }
+        }
+
+        Ok(())
+    }
+
+    /// 执行单个工具调用
+    /// 
+    /// 直接执行就可以了，因为 `HITL` 的逻辑不是在这个函数当中
+    /// 不过需要加入回调的逻辑了
+    async fn act_adapt_deepseek(
+        &self,
+        tool_call: &ChatCompletionMessageToolCall,
+        context: &mut ExecutionContext,
+        reasoning_content: Option<String>,
+    ) -> anyhow::Result<ChatCompletionRequestMessage> {
+        
+        let tool_call_id = tool_call.id.clone();
+        let tool_name = tool_call.function.name.clone();
+        let args_json = tool_call.function.arguments.clone();
+
+
+        context.session.add_event(AgentEvent::new(
+            context.execution_id.clone(),
+            "assistant",
+            vec![ContentItem::ToolCall(ToolCall::new(
+                tool_call_id.clone(),
+                tool_name.clone(),
+                serde_json::from_str(&args_json)?,
+                reasoning_content,
+            ))],
+        ));
+
+        tracing::info!("Tool call request ({tool_call_id}): {tool_name} with args: {args_json}");
+
+        
+        let tool = self.toolbox.get(&tool_name);
+
+
+
+        let mut before_callback_result = None;
+        for callback in self.before_tool_callbacks.iter() {
+            before_callback_result = callback.call(context, tool_call).await;
+            if before_callback_result.is_some() {
+                break;
+            }
+        }
+
+        if let Some(before_callback_result) = before_callback_result {
+            context.session.add_event(AgentEvent::new(
+                context.execution_id.clone(),
+                "agent", 
+                vec![ContentItem::ToolResult(ToolResult::new(
+                    tool_call_id.clone(),
+                    tool_name.clone(),
+                    ToolResultStatus::Success,
+                    before_callback_result.clone(),
+                ))]
+            ));
+
+            Ok(
+                ChatCompletionRequestToolMessageArgs::default()
+                    .tool_call_id(tool_call_id.clone())
+                    .content(before_callback_result)
+                    .build()?
+                    .into() 
+            )
+        } else {
+
+
+
+            let tool_result = match tool {
+                Some(tool) => tool.execute(&args_json, context).await,
+                None => Err(anyhow::anyhow!( 
+                    "Tool error: unable to get tool: {tool_name} from ToolBox."
+                )),
+            };
+
+
+            let (status, content) = match tool_result {
+                Ok(result) => {
+                    tracing::info!("Tool call result ({tool_call_id}): {result}");
+                    (ToolResultStatus::Success, result)
+                },
+
+                Err(err) => {
+                    let msg = format!("Tool call failed ({tool_call_id}): {}", err);
+                    tracing::info!("{msg}");
+                    (ToolResultStatus::Error, msg)
+                }
+            };
+
+
+            let mut after_callback_result = None;
+            for callback in self.after_tool_callbacks.iter() {
+                after_callback_result = callback.call(context, tool_call, &content).await;
+                if after_callback_result.is_some() {
+                    break;
+                }
+            }
+
+
+            let result = after_callback_result.unwrap_or(content);
+
+
+            context.session.add_event(AgentEvent::new(
+                context.execution_id.clone(),
+                "agent",
+                vec![ContentItem::ToolResult(ToolResult::new(
+                    tool_call_id.clone(),
+                    tool_name.clone(),
+                    status,
+                    result.clone(), 
+                ))],
+            ));
+
+
+
+            Ok(
+                ChatCompletionRequestToolMessageArgs::default()
+                    .tool_call_id(tool_call_id.clone())
+                    .content(result.clone())
+                    .build()?
+                    .into() 
             )
         }
     }

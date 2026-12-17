@@ -116,6 +116,7 @@ impl ContextOptimizer {
                         tool_call_id.clone(),
                         tc.name.clone(),
                         compressed_args,
+                        tc.reasoning_content.clone(), // ！！！！！！！！！！！！！！！！！！！！！ 这里直接原样返还就可以了，因为在构造请求副本的逻辑当中，已经将并发工具调用当中存在的重复 ToolCall 的问题解决了 
                     )));
                 } else {
                     // 不存在，也保存结果

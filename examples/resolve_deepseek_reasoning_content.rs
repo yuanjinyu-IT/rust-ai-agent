@@ -3,6 +3,8 @@
 //! 在测试 ep11 的 example 的时候发现了调用 DeepSeek 的问题，就是开启 think 模式
 //! 并且请求当中带有 `tools` 参数的时候，是需要将响应当中 `reasoning_content` 字段的值拼接到
 //! 后续请求里面的，否则直接就报错了：`invalid_request`。这个文件就是在尝试如何解决这个问题
+//! 
+//! 出处：https://api-docs.deepseek.com/zh-cn/guides/thinking_mode/
 //!
 //! ---
 //!
@@ -32,6 +34,7 @@
 //! Github 的链接和 docs.rs 当中的内容都可以很方便的在上面的链接当中找到，就不展示了。
 //! （在 crates.io 上找库的用法没毛，在 docs.rs 上找就有点费力了，因为是库当中类型/方法的解释，没有什么例子）
 //!
+//! 
 //!
 //! ## 针对响应类型
 //!
@@ -58,6 +61,7 @@
 //!
 //! 差不多就是这样了，其余的部分都是适应性地更改一下
 //!
+//! 
 
 use async_openai::types::chat::{
     ChatCompletionModeration,

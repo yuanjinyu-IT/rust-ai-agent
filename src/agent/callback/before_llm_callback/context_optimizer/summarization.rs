@@ -252,7 +252,11 @@ impl ContextOptimizer {
     }
 }
 
+
 /// 有损预处理
+/// 
+/// 这里也不将 reasoning_content 字段传进去了
+/// 原因和 长期记忆 那里的预处理函数类似
 fn format_history(items: &[ContentItem]) -> String {
     items
         .iter()
