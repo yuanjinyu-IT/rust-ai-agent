@@ -5,6 +5,23 @@ edition = "2024"
 default-run = "rust-ai-agent" # 默认运行的 bin crate 
 
 
+[[example]]
+name = "ep_11_test_memory_without_callback"
+path = "examples/ep_11_test_memory_without_callback.rs"
+
+
+[[example]]
+name = "resolve_deepseek_reasoning_content"
+path = "examples/resolve_deepseek_reasoning_content.rs"
+
+[[example]]
+name = "call_deepseek_with_reqwest"
+path = "examples/call_deepseek_with_reqwest.rs"
+
+
+
+
+
 
 
 [dependencies]
@@ -13,7 +30,7 @@ default-run = "rust-ai-agent" # 默认运行的 bin crate
 anyhow="1.0.102" 
 
 # 调用符合 OpenAI API 规范的 API 调用
-async-openai = {version = "0.41.0",features = ["chat-completion","embedding"] }
+async-openai = {version = "0.43.0",features = ["chat-completion","embedding", "byot"] }
 
 # 处理环境变量
 dotenvy = "0.15.7"

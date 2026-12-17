@@ -1,3 +1,5 @@
+#![allow(unused)] // 加上这个过程宏，省的报异常
+
 //! 定义自己的 Tool trait
 //! 进行统一
 
@@ -115,18 +117,21 @@ pub async fn build_toolbox() -> anyhow::Result<ToolBox> {
         Box::new(CreateFileTool),
     ];
 
-    // expense mcp 工具
-    let expense_mcp_client = Arc::new(ExpenseMcpClient::connect().await?);
-    for tool in expense_mcp_client.list_tools().await? {
-        tools.push(Box::new(McpTool::new(expense_mcp_client.clone(), tool)));
-    }
 
-    // wikipedia mcp 工具
-    let wikipedia_mcp_client = Arc::new(WikipediaMcpClient::connect().await?);
+    // ====== MCP 工具，在需要用到的场景再加入吧 ====== 
 
-    for tool in wikipedia_mcp_client.list_tools().await? {
-        tools.push(Box::new(McpTool::new(wikipedia_mcp_client.clone(), tool)));
-    }
+    // // expense mcp 工具
+    // let expense_mcp_client = Arc::new(ExpenseMcpClient::connect().await?);
+    // for tool in expense_mcp_client.list_tools().await? {
+    //     tools.push(Box::new(McpTool::new(expense_mcp_client.clone(), tool)));
+    // }
+
+    // // wikipedia mcp 工具
+    // let wikipedia_mcp_client = Arc::new(WikipediaMcpClient::connect().await?);
+
+    // for tool in wikipedia_mcp_client.list_tools().await? {
+    //     tools.push(Box::new(McpTool::new(wikipedia_mcp_client.clone(), tool)));
+    // }
 
     Ok(tools
         .into_iter()
