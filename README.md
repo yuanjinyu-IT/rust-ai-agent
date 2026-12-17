@@ -2,6 +2,8 @@
 
 关于这个问题的描述和解决思路可以看下[examples/resolve_deepseek_reasoning_content.rs](./examples/resolve_deepseek_reasoning_content.rs)当中的文档注释，写的还是比较的清楚的
 
+--- 
+
 ## 修改的代码文件
 
 ### **src/llm/adapt_deepseek.rs**
@@ -24,7 +26,7 @@
 ### **src/agent/runtime**
 
 这个模块当中的代码都进行了修改，添加了前缀相同后缀为 `_adapt_deepseek` 的函数。使之能够按照原来的逻辑正常调用 ds
-但是也发现了[新的问题](#新的问题)
+但是也发现了![新的问题](#新的问题)
 
 ### 其余文件适配性调整
 
@@ -32,9 +34,16 @@
 - **src/memory/memory_manager.rs** 当中的预处理函数添加了注释（不因为新加入的字段而改动）
 - **src/agent/callback/before_llm_callback/context_optimizer/summarization.rs** 当中的预处理函数添加了注释（不因为新加入的字段而改动）
 
-不改动的原因也和[新的问题](#新的问题)有关
+不改动的原因也和![新的问题](#新的问题)有关
 
 --- 
+
+## 参考链接
+
+- [DeepSeek思考模式](https://api-docs.deepseek.com/zh-cn/guides/thinking_mode/)
+- [serde](https://serde.rs/) 看 #[serde(flatten)] 和 #[serde(skip_serializing_if=...)]
+- [async_openai(byot)](https://crates.io/crates/async-openai)
+
 
 ## 问题和思考
 
