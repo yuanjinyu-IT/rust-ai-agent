@@ -20,6 +20,15 @@ path = "examples/call_deepseek_with_reqwest.rs"
 
 
 
+[[example]]
+name = "ep_11_test_memory_with_callback"
+path = "examples/ep_11_test_memory_with_callback.rs"
+
+
+[[example]]
+name = "test_final_answer_and_run"
+path = "examples/test_final_answer_and_run.rs"
+
 
 
 
