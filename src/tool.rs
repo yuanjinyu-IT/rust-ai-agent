@@ -9,14 +9,15 @@ use std::sync::Arc;
 
 use crate::{
     agent::ExecutionContext, tool::{
-        calculator::CalculatorTool, file::{
+        calculator::CalculatorTool, failing_tools::AlwaysFailingWikipediaTool, file::{
             create::CreateFileTool, delete::DeleteFileTool, list::ListFilesTool, read::ReadFileTool, read_media::ReadMediaTool, unzip::UnzipFileTool,
         }, mcp::{
             expense_client::ExpenseMcpClient, mcp_tool::McpTool,
             wikipedia_client::WikipediaMcpClient,
-        }, web_search::WebSearchTool,
+        }, planning::CreateTasksTool, reflection::ReflectionTool, web_search::WebSearchTool,
     },
 };
+
 
 pub mod calculator;
 pub mod file;
@@ -24,6 +25,10 @@ pub mod final_answer;
 pub mod mcp;
 pub mod web_search;
 pub mod memory_tool;
+pub mod planning;
+pub mod reflection;
+pub mod failing_tools;
+
 
 /// 定义工具 trait
 /// 异步 trait 可以加载异步方法
@@ -115,6 +120,10 @@ pub async fn build_toolbox() -> anyhow::Result<ToolBox> {
         Box::new(ReadFileTool),
         Box::new(ReadMediaTool),
         Box::new(CreateFileTool),
+        Box::new(CreateTasksTool),
+        Box::new(ReflectionTool),
+
+        Box::new(AlwaysFailingWikipediaTool), // 一定会失败的工具
     ];
 
 

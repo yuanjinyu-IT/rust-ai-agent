@@ -30,6 +30,15 @@ name = "test_final_answer_and_run"
 path = "examples/test_final_answer_and_run.rs"
 
 
+[[example]]
+name = "test_task_planning"
+path = "examples/test_task_planning.rs"
+
+
+[[example]]
+name = "test_reflection"
+path = "examples/test_reflection.rs"
+
 
 
 

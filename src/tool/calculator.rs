@@ -21,8 +21,11 @@ pub struct CalculatorTool;
 pub struct CalculatorArgs {
     // 通过使用 schemars 当中的过程宏，为这个字段添加 Attribute
     // 这样在生成 JsonSchema 的时候，就可以自动加上我们写到的内容
-    #[schemars(description = "The arithmetic operator to apply. One of: add (+), subtract (-), multiply (*), divide (/).")]
-    #[schemars(extend("enum" = ["add", "+", "subtract", "-", "multiply", "*", "divide", "/"]))] // 使用 extend("enum"=?) 限定当前字段的可选值，这也是 JsonSchema 规范当中规定的内容
+    #[schemars(
+        description = "The arithmetic operator to apply. One of: add (+), subtract (-), multiply (*), divide (/), and power (^).
+        power: first_number raised to second_number."
+    )]
+    #[schemars(extend("enum" = ["add", "+", "subtract", "-", "multiply", "*", "divide", "/", "power", "^"]))] // 使用 extend("enum"=?) 限定当前字段的可选值，这也是 JsonSchema 规范当中规定的内容
     pub operator: String,
 
     #[schemars(description = "The first operand (left-hand side) of the operation.")]
@@ -55,6 +58,8 @@ pub fn calculator(
                 Ok(first_number / second_number)
             }
         },
+        // 加上 power 的计算
+        "power" | "^" => Ok(first_number.powf(second_number)),
         other => Err(format!("Unsupported operator: {other}")),
     }
 }
@@ -67,7 +72,7 @@ impl Tool for CalculatorTool {
     }
 
     fn description(&self) -> &str {
-        "Perform basic arithmetic operations: addition (+), subtraction (-), multiplication (*), and division (/)."
+        "Perform basic arithmetic operations: add (+), subtract (-), multiply (*), divide (/); and power (^)"
     }
 
     fn parameters(&self) -> Value {
